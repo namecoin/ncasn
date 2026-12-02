@@ -25,7 +25,6 @@ import (
 	"math/big"
 	"reflect"
 	"slices"
-	"strconv"
 
 	"github.com/namecoin/go-asn/aper"
 	"github.com/namecoin/go-asn/asn1"
@@ -70,14 +69,10 @@ type Record interface {
 }
 
 type HiddenDomainRecord struct {
-	Index      *uint16 `asn1:"optional,size:0..29"`
+	Boundary   bool
 	RecordData RecordUnion
 	name       string   // Only used for seed grinding, not stored, must be private to prevent marshalling
 	aliases    []string // Used for contrasub optimizations
-}
-
-func (record *HiddenDomainRecord) GetName() string {
-	return record.name
 }
 
 func (record *HiddenDomainRecord) SetName(name string) {
@@ -93,13 +88,7 @@ func (record *HiddenDomainRecord) GetAliases() []string {
 }
 
 func (record HiddenDomainRecord) NameString() *string {
-	if record.Index == nil {
-		return nil
-	}
-
-	tmp := strconv.Itoa(int(*record.Index))
-
-	return &tmp
+	return &record.name
 }
 
 func (record HiddenDomainRecord) Data() RecordUnion {
@@ -393,10 +382,6 @@ func MarshalRecords(zone Zone, encoding EncodingType) ([]byte, error) {
 	if zone.Records.Hidden == nil {
 		slices.SortFunc(zone.Records.Visible, func(a VisibleDomainRecord, b VisibleDomainRecord) int {
 			return cmp.Compare(*a.Name, *b.Name)
-		})
-	} else {
-		slices.SortFunc(zone.Records.Hidden, func(a HiddenDomainRecord, b HiddenDomainRecord) int {
-			return cmp.Compare(*a.Index, *b.Index)
 		})
 	}
 

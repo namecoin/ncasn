@@ -18,14 +18,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package contrasub
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/binary"
-	"errors"
-	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
-	"github.com/namecoin/go-asn/asn1"
 	"github.com/namecoin/ncasn"
 	"golang.org/x/crypto/blake2s"
 )
@@ -33,8 +32,8 @@ import (
 func GetUniqueSubNames(records []ncasn.HiddenDomainRecord) int {
 	subs := []string{}
 	for _, record := range records {
-		if !slices.Contains(subs, record.GetName()) {
-			subs = append(subs, record.GetName())
+		if !slices.Contains(subs, *record.NameString()) {
+			subs = append(subs, *record.NameString())
 		}
 	}
 
@@ -42,14 +41,19 @@ func GetUniqueSubNames(records []ncasn.HiddenDomainRecord) int {
 }
 
 func GetUniqueSubIndices(records []ncasn.HiddenDomainRecord) int {
-	subs := []uint16{}
+	if len(records) == 0 {
+		return 0
+	}
+
+	subs := 1
+
 	for _, record := range records {
-		if !slices.Contains(subs, *record.Index) {
-			subs = append(subs, *record.Index)
+		if record.Boundary {
+			subs++
 		}
 	}
 
-	return len(subs)
+	return subs
 }
 
 func CalculateIndex(zone *ncasn.Zone, sub string) (*uint16, error) {
@@ -79,42 +83,6 @@ func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (*uint16, 
 	return &index, nil
 }
 
-var maxSubsCache *int64
-
-// Should not be public, as this can only occur through breaking ncasn.HiddenDomainRecord.
-var errNoIndex = errors.New("index field not found")
-var errNoMax = errors.New("opts.SizeMax == nil")
-
-func getMaxSubs() (*int64, error) {
-	// Reflection is expensive and this is static, so cache it.
-	if maxSubsCache != nil {
-		return maxSubsCache, nil
-	}
-
-	typeFor := reflect.TypeFor[ncasn.HiddenDomainRecord]()
-
-	field, ok := typeFor.FieldByName("Index")
-	if !ok {
-		return nil, errNoIndex
-	}
-
-	tag := field.Tag.Get("asn1")
-
-	opts, err := asn1.ParseTag(tag)
-	if err != nil {
-		return nil, err
-	}
-
-	if opts.SizeMax == nil {
-		return nil, errNoMax
-	}
-
-	maxSubsCache = opts.SizeMax
-	*maxSubsCache++
-
-	return maxSubsCache, nil
-}
-
 func pollDone(done chan struct{}) bool {
 	select {
 	case <-done:
@@ -125,12 +93,10 @@ func pollDone(done chan struct{}) bool {
 }
 
 func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[string]uint16, zone *ncasn.Zone, subCount int) bool {
-	sub := record.GetName()
+	sub := *record.NameString()
 
-	existing, found := mapped[sub]
+	_, found := mapped[sub]
 	if found {
-		record.Index = &existing
-
 		return true
 	}
 
@@ -156,9 +122,37 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 
 	*indices = append(*indices, *index)
 	mapped[sub] = *index
-	record.Index = index
 
 	return true
+}
+
+func sortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) []ncasn.HiddenDomainRecord {
+	flipped := slices.Collect(maps.Keys(mapped))
+	slices.SortFunc(flipped, func(a string, b string) int {
+		return cmp.Compare(mapped[a], mapped[b])
+	})
+
+	sorted := []ncasn.HiddenDomainRecord{}
+
+	for _, sub := range flipped {
+		first := true
+		for _, record := range records {
+			if first {
+				first = false
+				record.Boundary = true
+			}
+
+			if *record.NameString() == sub {
+				sorted = append(sorted, record)
+			}
+		}
+
+		records = slices.DeleteFunc(records, func(record ncasn.HiddenDomainRecord) bool {
+			return *record.NameString() == sub
+		})
+	}
+
+	return sorted
 }
 
 func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{}) {
@@ -182,6 +176,10 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 		}
 
 		invalid = len(indices) != subCount
+
+		if !invalid {
+			zone.Records.Hidden = sortRecords(mapped, zone.Records.Hidden)
+		}
 	}
 
 	// Don't leak cancelled goroutines.
@@ -200,8 +198,8 @@ func dedup(zone *ncasn.Zone) {
 			if reflect.DeepEqual(record.RecordData, copied[i].RecordData) {
 				skip = true
 
-				if copied[i].GetName() != record.GetName() {
-					copied[i].AddAlias(record.GetName())
+				if copied[i].NameString() != record.NameString() {
+					copied[i].AddAlias(*record.NameString())
 				}
 
 				break
@@ -231,9 +229,7 @@ func getReferenceName(reference *ncasn.HiddenDomainRecord, base *string, name st
 	}
 
 	if *target == name || (base != nil && *target == name+"."+*base) {
-		tmp := reference.GetName()
-
-		return &tmp
+		return reference.NameString()
 	}
 
 	return nil
@@ -244,7 +240,7 @@ func deref(zone *ncasn.Zone, base *string) {
 
 	for i := range zone.Records.Hidden {
 		record := &zone.Records.Hidden[i]
-		name := record.GetName()
+		name := *record.NameString()
 
 		for _, reference := range zone.Records.Hidden {
 			ref := getReferenceName(&reference, base, name)
@@ -263,7 +259,7 @@ func deref(zone *ncasn.Zone, base *string) {
 			return false
 		}
 
-		return slices.Contains(aliases, elem.GetName())
+		return slices.Contains(aliases, *elem.NameString())
 	})
 }
 
@@ -287,15 +283,6 @@ func PreProcess(zone *ncasn.Zone, opts *Opts) error {
 	}
 
 	subCount := GetUniqueSubNames(zone.Records.Hidden)
-
-	maxSubs, err := getMaxSubs()
-	if err != nil {
-		return err
-	}
-
-	if int64(subCount) > *maxSubs {
-		return fmt.Errorf("%w: %d > %d", ErrTooManySubdomains, subCount, *maxSubs)
-	}
 
 	channel := make(chan ncasn.Zone)
 	done := make(chan struct{})
@@ -335,10 +322,22 @@ func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 
 	ret := []ncasn.HiddenDomainRecord{}
 
+	var currIdx uint16
+
 	for _, record := range zone.Records.Hidden {
-		if *record.Index == *idx {
-			ret = append(ret, record)
+		if currIdx > *idx {
+			break
 		}
+
+		if record.Boundary {
+			currIdx++
+		}
+
+		if currIdx < *idx {
+			continue
+		}
+
+		ret = append(ret, record)
 	}
 
 	return ret, nil

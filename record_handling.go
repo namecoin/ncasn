@@ -31,8 +31,6 @@ func unmarshalMixedRadixHidden(num *big.Int) (*RecordsUnion, error) {
 	ret := []HiddenDomainRecord{}
 	zero := big.NewInt(0)
 
-	var lastName *uint16
-
 	for num.Cmp(zero) == 1 {
 		var tmp HiddenDomainRecord
 
@@ -41,12 +39,7 @@ func unmarshalMixedRadixHidden(num *big.Int) (*RecordsUnion, error) {
 			return nil, err
 		}
 
-		if tmp.Index == nil {
-			tmp.Index = lastName
-		}
-
 		ret = append(ret, tmp)
-		lastName = tmp.Index
 	}
 
 	return &RecordsUnion{Hidden: ret}, nil
@@ -84,8 +77,6 @@ var byteBits = 8
 func unmarshalPackedHidden(reader *asn1.BitReader, encoding EncodingType) (*RecordsUnion, error) {
 	ret := []HiddenDomainRecord{}
 
-	var lastName *uint16
-
 	for reader.RemainingBits() > 0 {
 		var tmp HiddenDomainRecord
 
@@ -111,12 +102,7 @@ func unmarshalPackedHidden(reader *asn1.BitReader, encoding EncodingType) (*Reco
 			return nil, err
 		}
 
-		if tmp.Index == nil {
-			tmp.Index = lastName
-		}
-
 		ret = append(ret, tmp)
-		lastName = tmp.Index
 	}
 
 	return &RecordsUnion{Hidden: ret}, nil
@@ -164,14 +150,7 @@ func unmarshalPackedVisible(reader *asn1.BitReader, encoding EncodingType) (*Rec
 }
 
 func marshalPackedHidden(writer *asn1.BitWriter, encoding EncodingType, records *RecordsUnion) ([]byte, error) {
-	var lastName *uint16
 	for _, elem := range records.Hidden {
-		if lastName != nil && *elem.Index == *lastName {
-			elem.Index = nil
-		} else {
-			lastName = elem.Index
-		}
-
 		err := encoding.MarshalValue(writer, reflect.ValueOf(elem), asn1.FieldOptions{})
 		if err != nil {
 			return nil, err
@@ -200,14 +179,7 @@ func marshalPackedVisible(writer *asn1.BitWriter, encoding EncodingType, records
 }
 
 func marshalMixedRadixHidden(num *asn1.MixedRadixNumber, records *RecordsUnion) ([]byte, error) {
-	var lastName *uint16
 	for _, elem := range records.Hidden {
-		if lastName != nil && *elem.Index == *lastName {
-			elem.Index = nil
-		} else {
-			lastName = elem.Index
-		}
-
 		err := mixedradix.MarshalValue(num, reflect.ValueOf(elem), asn1.FieldOptions{})
 		if err != nil {
 			return nil, err
