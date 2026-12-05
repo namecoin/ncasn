@@ -19,6 +19,7 @@ package main
 
 import (
 	"flag"
+	"runtime"
 	"strconv"
 	"testing"
 
@@ -46,7 +47,7 @@ func Benchmark_time(b *testing.B) {
 	zone := ncasn.Zone{Records: ncasn.RecordsUnion{Hidden: records}}
 
 	for b.Loop() {
-		err := contrasub.PreProcess(&zone, &contrasub.Opts{})
+		err := contrasub.PreProcess(&zone, &contrasub.Opts{Goroutines: runtime.GOMAXPROCS(0)})
 		if err != nil {
 			b.Fatal(err)
 		}
