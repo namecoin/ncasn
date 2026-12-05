@@ -264,9 +264,10 @@ func deref(zone *ncasn.Zone, base *string) {
 }
 
 type Opts struct {
-	Deref bool
-	Dedup bool
-	Base  *string
+	Deref      bool
+	Dedup      bool
+	Base       *string
+	Goroutines int
 }
 
 func PreProcess(zone *ncasn.Zone, opts *Opts) error {
@@ -287,7 +288,7 @@ func PreProcess(zone *ncasn.Zone, opts *Opts) error {
 	channel := make(chan ncasn.Zone)
 	done := make(chan struct{})
 
-	for range 8 {
+	for range opts.Goroutines {
 		copied := *zone
 		nonceSize := 8
 		copied.Nonce = make([]byte, nonceSize)
