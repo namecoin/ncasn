@@ -204,7 +204,8 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]ui
 	return mapped
 }
 
-func dedup(zone *ncasn.Zone) {
+// Dedup removes duplicate records by adding them as aliases that will be subject to intentional collisions when grinding for a nonce, it modifies the zone in place.
+func Dedup(zone *ncasn.Zone) {
 	copied := []ncasn.HiddenDomainRecord{}
 
 	for _, record := range zone.Records.Hidden {
@@ -251,7 +252,8 @@ func getReferenceName(reference *ncasn.HiddenDomainRecord, base *string, name st
 	return nil
 }
 
-func deref(zone *ncasn.Zone, base *string) {
+// Deref dereferences CNAME and ALIAS records by adding them as aliases that will be subject to intentional collisions when grinding for a nonce, it modifies the zone in place.
+func Deref(zone *ncasn.Zone, base *string) {
 	aliases := []string{}
 
 	for i := range zone.Records.Hidden {
@@ -292,11 +294,11 @@ func PreProcess(zone *ncasn.Zone, opts *Opts) error {
 	}
 
 	if opts.Dedup {
-		dedup(zone)
+		Dedup(zone)
 	}
 
 	if opts.Deref {
-		deref(zone, opts.Base)
+		Deref(zone, opts.Base)
 	}
 
 	subCount := GetUniqueSubNames(zone.Records.Hidden)
