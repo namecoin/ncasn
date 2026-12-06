@@ -160,22 +160,8 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 	for invalid && !pollDone(quit) {
 		rand.Read(zone.Nonce)
 
-		indices := []uint16{}
-		mapped := map[string]uint16{}
-
-		for i := range zone.Records.Hidden {
-			if pollDone(quit) {
-				return
-			}
-
-			record := &zone.Records.Hidden[i]
-
-			if !testRecord(record, &indices, mapped, &zone, subCount) {
-				break
-			}
-		}
-
-		invalid = len(indices) != subCount
+		mapped := testNonce(&zone, subCount, quit)
+		invalid = mapped == nil
 
 		if !invalid {
 			zone.Records.Hidden = sortRecords(mapped, zone.Records.Hidden)
@@ -186,6 +172,36 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 	if !invalid {
 		ret <- zone
 	}
+}
+
+// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases.
+// subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
+// The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
+func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
+	return testNonce(zone, subCount, nil)
+}
+
+func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]uint16 {
+	indices := []uint16{}
+	mapped := map[string]uint16{}
+
+	for i := range zone.Records.Hidden {
+		if quit != nil && pollDone(quit) {
+			return nil
+		}
+
+		record := &zone.Records.Hidden[i]
+
+		if !testRecord(record, &indices, mapped, zone, subCount) {
+			break
+		}
+	}
+
+	if len(indices) != subCount {
+		return nil
+	}
+
+	return mapped
 }
 
 func dedup(zone *ncasn.Zone) {
