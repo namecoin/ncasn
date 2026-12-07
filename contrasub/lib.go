@@ -126,7 +126,9 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 	return true
 }
 
-func sortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) []ncasn.HiddenDomainRecord {
+// SortRecords returns a copy of the records argument sorted by the value retrieved from the mapped argument by the record's subdomain,
+// as well as setting the Boundary field of records that mark a subdomain transition to true.
+func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) []ncasn.HiddenDomainRecord {
 	flipped := slices.Collect(maps.Keys(mapped))
 	slices.SortFunc(flipped, func(a string, b string) int {
 		return cmp.Compare(mapped[a], mapped[b])
@@ -164,7 +166,7 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 		invalid = mapped == nil
 
 		if !invalid {
-			zone.Records.Hidden = sortRecords(mapped, zone.Records.Hidden)
+			zone.Records.Hidden = SortRecords(mapped, zone.Records.Hidden)
 		}
 	}
 
@@ -285,7 +287,29 @@ type Opts struct {
 	Deref      bool
 	Dedup      bool
 	Base       *string
-	Goroutines int
+	Threads    int
+	BinaryPath *string
+}
+
+func startGoroutines(zone ncasn.Zone, subCount int, threads int) ncasn.Zone {
+	channel := make(chan ncasn.Zone)
+	done := make(chan struct{})
+
+	for range threads {
+		copied := zone
+		nonceSize := 8
+		copied.Nonce = make([]byte, nonceSize)
+		records := make([]ncasn.HiddenDomainRecord, len(copied.Records.Hidden))
+		copy(records, copied.Records.Hidden)
+
+		copied.Records.Hidden = records
+		go grind(copied, subCount, channel, done)
+	}
+
+	ret := <-channel
+	close(done)
+
+	return ret
 }
 
 func PreProcess(zone *ncasn.Zone, opts *Opts) error {
@@ -303,23 +327,16 @@ func PreProcess(zone *ncasn.Zone, opts *Opts) error {
 
 	subCount := GetUniqueSubNames(zone.Records.Hidden)
 
-	channel := make(chan ncasn.Zone)
-	done := make(chan struct{})
+	if opts.BinaryPath == nil {
+		*zone = startGoroutines(*zone, subCount, opts.Threads)
+	} else {
+		ret, err := spawnSubprocesses(*zone, subCount, opts.Threads, *opts.BinaryPath)
+		if err != nil {
+			return err
+		}
 
-	for range opts.Goroutines {
-		copied := *zone
-		nonceSize := 8
-		copied.Nonce = make([]byte, nonceSize)
-		records := make([]ncasn.HiddenDomainRecord, len(copied.Records.Hidden))
-		copy(records, copied.Records.Hidden)
-
-		copied.Records.Hidden = records
-		go grind(copied, subCount, channel, done)
+		*zone = *ret
 	}
-
-	*zone = <-channel
-
-	close(done)
 
 	return nil
 }

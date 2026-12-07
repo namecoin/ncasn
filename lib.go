@@ -18,7 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package ncasn
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/gob"
 	"errors"
 	"fmt"
 	"math"
@@ -73,6 +75,55 @@ type HiddenDomainRecord struct {
 	RecordData RecordUnion
 	name       string   // Only used for seed grinding, not stored, must be private to prevent marshalling
 	aliases    []string // Used for contrasub optimizations
+}
+
+// GobEncode and Decode are necessary to allow giving private fields to child processes through gob.
+func (this HiddenDomainRecord) GobEncode() ([]byte, error) {
+	var buf bytes.Buffer
+	encoder := gob.NewEncoder(&buf)
+
+	err := encoder.Encode(this.Boundary)
+	if err != nil {
+		return nil, err
+	}
+
+	err = encoder.Encode(this.RecordData)
+	if err != nil {
+		return nil, err
+	}
+
+	err = encoder.Encode(this.name)
+	if err != nil {
+		return nil, err
+	}
+
+	err = encoder.Encode(this.aliases)
+	if err != nil {
+		return nil, err
+	}
+
+	return buf.Bytes(), nil
+}
+
+func (this *HiddenDomainRecord) GobDecode(buf []byte) error {
+	decoder := gob.NewDecoder(bytes.NewBuffer(buf))
+
+	err := decoder.Decode(&this.Boundary)
+	if err != nil {
+		return err
+	}
+
+	err = decoder.Decode(&this.RecordData)
+	if err != nil {
+		return err
+	}
+
+	err = decoder.Decode(&this.name)
+	if err != nil {
+		return err
+	}
+
+	return decoder.Decode(&this.aliases)
 }
 
 func (record *HiddenDomainRecord) SetName(name string) {
