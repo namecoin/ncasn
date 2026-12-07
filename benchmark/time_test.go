@@ -66,6 +66,52 @@ func Benchmark_time(b *testing.B) {
 	}
 }
 
+func spawnChild(zone ncasn.Zone, nonces int, subCount int) (*exec.Cmd, error) {
+	nonceSize := 8
+	zone.Nonce = make([]byte, nonceSize)
+
+	// Benchmark user input is assumed to not be malicious.
+	// nolint: gosec
+	cmd := exec.Command(*childPath, strconv.Itoa(nonces))
+	cmd.Stderr = os.Stderr
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+
+	err = cmd.Start()
+	if err != nil {
+		return nil, err
+	}
+
+	encoder := gob.NewEncoder(stdin)
+
+	err = encoder.Encode(subCount)
+	if err != nil {
+		return nil, err
+	}
+
+	err = encoder.Encode(zone.Records.Hidden)
+	if err != nil {
+		return nil, err
+	}
+
+	return cmd, nil
+}
+
+func spawnGoroutine(zone ncasn.Zone, nonces int, subCount int, wg *sync.WaitGroup) {
+	nonceSize := 8
+	zone.Nonce = make([]byte, nonceSize)
+
+	wg.Go(func() {
+		for range nonces {
+			rand.Read(zone.Nonce)
+			contrasub.TestNonce(&zone, subCount)
+		}
+	})
+}
+
 func Benchmark_nonces(b *testing.B) {
 	var records []ncasn.HiddenDomainRecord
 
@@ -91,51 +137,19 @@ func Benchmark_nonces(b *testing.B) {
 		var wg sync.WaitGroup
 
 		b.ResetTimer()
+
 		for range procs {
-			copy := zone
-
-			nonceSize := 8
-			copy.Nonce = make([]byte, nonceSize)
-
-			wg.Go(func() {
-				for range perProcess {
-					rand.Read(copy.Nonce)
-					contrasub.TestNonce(&copy, subCount)
-				}
-			})
+			spawnGoroutine(zone, perProcess, subCount, &wg)
 		}
+
 		wg.Wait()
 	} else {
 		var handles []*exec.Cmd
 
 		b.ResetTimer()
+
 		for range procs {
-			copy := zone
-
-			nonceSize := 8
-			copy.Nonce = make([]byte, nonceSize)
-
-			cmd := exec.Command(*childPath, strconv.Itoa(perProcess))
-			cmd.Stderr = os.Stderr
-
-			stdin, err := cmd.StdinPipe()
-			if err != nil {
-				b.Fatal(err)
-			}
-
-			err = cmd.Start()
-			if err != nil {
-				b.Fatal(err)
-			}
-
-			encoder := gob.NewEncoder(stdin)
-
-			err = encoder.Encode(subCount)
-			if err != nil {
-				b.Fatal(err)
-			}
-
-			err = encoder.Encode(zone.Records.Hidden)
+			cmd, err := spawnChild(zone, perProcess, subCount)
 			if err != nil {
 				b.Fatal(err)
 			}

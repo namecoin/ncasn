@@ -50,6 +50,22 @@ func grindNonces(zone *ncasn.Zone, subCount int, n int64) {
 	}
 }
 
+func sendResults(nonce []byte, records []ncasn.HiddenDomainRecord) error {
+	encoder := gob.NewEncoder(os.Stdout)
+
+	err := encoder.Encode(nonce)
+	if err != nil {
+		return err
+	}
+
+	err = encoder.Encode(records)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func main() {
 	decoder := gob.NewDecoder(os.Stdin)
 
@@ -78,10 +94,12 @@ func main() {
 		Nonce: make([]byte, nonceSize),
 	}
 
-	var nonces int64 = -1
-	if len(os.Args) == 2 {
-		arg, err := strconv.ParseInt(os.Args[1], 10, 64)
+	argCount := 2
 
+	var nonces int64 = -1
+
+	if len(os.Args) == argCount {
+		arg, err := strconv.ParseInt(os.Args[1], 10, 64)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -98,15 +116,7 @@ func main() {
 
 	grind(&zone, subCount)
 
-	encoder := gob.NewEncoder(os.Stdout)
-
-	err = encoder.Encode(zone.Nonce)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
-
-	err = encoder.Encode(zone.Records.Hidden)
+	err = sendResults(zone.Nonce, zone.Records.Hidden)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
