@@ -40,6 +40,7 @@ func GetUniqueSubNames(records []ncasn.HiddenDomainRecord) int {
 	return len(subs)
 }
 
+// GetUniqueSubIndices returns the number of records where Boundary is true.
 func GetUniqueSubIndices(records []ncasn.HiddenDomainRecord) int {
 	if len(records) == 0 {
 		return 0
@@ -56,6 +57,7 @@ func GetUniqueSubIndices(records []ncasn.HiddenDomainRecord) int {
 	return subs
 }
 
+// CalculateIndex returns the contrasub index derived of a subdomain with a given zone's nonce.
 func CalculateIndex(zone *ncasn.Zone, sub string) (*uint16, error) {
 	if zone.Nonce == nil {
 		return nil, ErrNotHidden
@@ -316,6 +318,7 @@ func startGoroutines(zone ncasn.Zone, subCount int, threads int) ncasn.Zone {
 	return ret
 }
 
+// PreProcess applies contrasub processing (e.g., deduplication, CNAME dereferencing, nonce grinding, etc) to a zone, as specified by the opts argument.
 func PreProcess(zone *ncasn.Zone, opts *Opts) error {
 	if zone.Records.Hidden == nil {
 		return ErrNotHidden
@@ -354,6 +357,7 @@ func MarshalRecords(zone ncasn.Zone, encoding ncasn.EncodingType, opts *Opts) ([
 	return ncasn.MarshalRecords(zone, encoding)
 }
 
+// Lookup returns the records in zone that match the provided subdomain.
 func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 	idx, err := CalculateIndex(zone, sub)
 	if err != nil {
@@ -383,6 +387,7 @@ func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 	return ret, nil
 }
 
+// NewHiddenDomainRecord creates a HiddenDomainRecord with the provided data and name.
 func NewHiddenDomainRecord(name string, data *ncasn.RecordUnion) ncasn.HiddenDomainRecord {
 	ret := ncasn.HiddenDomainRecord{RecordData: *data}
 	ret.SetName(name)
