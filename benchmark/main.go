@@ -325,9 +325,9 @@ func runHiddenComparison(zone *util.Zone, encoding ncasn.EncodingType) (*Results
 	total := len(jsonCopy)
 
 	opts := &contrasub.Opts{
-		Deref:      true,
-		Base:       &zone.Base,
-		Goroutines: runtime.GOMAXPROCS(0),
+		Deref:   true,
+		Base:    &zone.Base,
+		Threads: runtime.GOMAXPROCS(0),
 	}
 
 	jsonEncoded, err := contrasub.MarshalRecords(jsonZone, encoding, opts)

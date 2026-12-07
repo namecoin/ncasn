@@ -28,6 +28,7 @@ import (
 )
 
 var domainCount = flag.Int("count", -1, "Number of subdomains to use in the benchmark")
+var childPath = flag.String("childpath", "", "Path of the executable used for more efficient grinding parallelism, an empty string means using goroutines")
 
 func Benchmark_time(b *testing.B) {
 	var records []ncasn.HiddenDomainRecord
@@ -45,9 +46,13 @@ func Benchmark_time(b *testing.B) {
 	}
 
 	zone := ncasn.Zone{Records: ncasn.RecordsUnion{Hidden: records}}
+	var path *string
+	if *childPath != "" {
+		path = childPath
+	}
 
 	for b.Loop() {
-		err := contrasub.PreProcess(&zone, &contrasub.Opts{Goroutines: runtime.GOMAXPROCS(0)})
+		err := contrasub.PreProcess(&zone, &contrasub.Opts{Threads: runtime.GOMAXPROCS(0), BinaryPath: path})
 		if err != nil {
 			b.Fatal(err)
 		}
