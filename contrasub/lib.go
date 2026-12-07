@@ -139,14 +139,16 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 	for _, sub := range flipped {
 		first := true
 		for _, record := range records {
+			if *record.NameString() != sub {
+				continue
+			}
+
 			if first {
 				first = false
 				record.Boundary = true
 			}
 
-			if *record.NameString() == sub {
-				sorted = append(sorted, record)
-			}
+			sorted = append(sorted, record)
 		}
 
 		records = slices.DeleteFunc(records, func(record ncasn.HiddenDomainRecord) bool {
