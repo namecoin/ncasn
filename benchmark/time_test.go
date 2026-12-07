@@ -46,6 +46,7 @@ func Benchmark_time(b *testing.B) {
 	}
 
 	zone := ncasn.Zone{Records: ncasn.RecordsUnion{Hidden: records}}
+
 	var path *string
 	if *childPath != "" {
 		path = childPath
