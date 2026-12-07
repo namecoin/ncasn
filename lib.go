@@ -78,26 +78,27 @@ type HiddenDomainRecord struct {
 }
 
 // GobEncode and Decode are necessary to allow giving private fields to child processes through gob.
-func (this HiddenDomainRecord) GobEncode() ([]byte, error) {
+func (record HiddenDomainRecord) GobEncode() ([]byte, error) {
 	var buf bytes.Buffer
+
 	encoder := gob.NewEncoder(&buf)
 
-	err := encoder.Encode(this.Boundary)
+	err := encoder.Encode(record.Boundary)
 	if err != nil {
 		return nil, err
 	}
 
-	err = encoder.Encode(this.RecordData)
+	err = encoder.Encode(record.RecordData)
 	if err != nil {
 		return nil, err
 	}
 
-	err = encoder.Encode(this.name)
+	err = encoder.Encode(record.name)
 	if err != nil {
 		return nil, err
 	}
 
-	err = encoder.Encode(this.aliases)
+	err = encoder.Encode(record.aliases)
 	if err != nil {
 		return nil, err
 	}
@@ -105,25 +106,25 @@ func (this HiddenDomainRecord) GobEncode() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-func (this *HiddenDomainRecord) GobDecode(buf []byte) error {
+func (record *HiddenDomainRecord) GobDecode(buf []byte) error {
 	decoder := gob.NewDecoder(bytes.NewBuffer(buf))
 
-	err := decoder.Decode(&this.Boundary)
+	err := decoder.Decode(&record.Boundary)
 	if err != nil {
 		return err
 	}
 
-	err = decoder.Decode(&this.RecordData)
+	err = decoder.Decode(&record.RecordData)
 	if err != nil {
 		return err
 	}
 
-	err = decoder.Decode(&this.name)
+	err = decoder.Decode(&record.name)
 	if err != nil {
 		return err
 	}
 
-	return decoder.Decode(&this.aliases)
+	return decoder.Decode(&record.aliases)
 }
 
 func (record *HiddenDomainRecord) SetName(name string) {

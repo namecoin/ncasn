@@ -20,7 +20,6 @@ package contrasub
 import (
 	"encoding/gob"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -41,10 +40,10 @@ func poll(stdout io.Reader, zone ncasn.Zone, channel chan pollingResult) {
 	decoder := gob.NewDecoder(stdout)
 
 	var nonce []byte
+
 	err := decoder.Decode(&nonce)
 	if err != nil {
 		if !processExited(err) {
-			fmt.Println(err)
 			channel <- pollingResult{Error: err}
 		}
 
@@ -52,6 +51,7 @@ func poll(stdout io.Reader, zone ncasn.Zone, channel chan pollingResult) {
 	}
 
 	records := []ncasn.HiddenDomainRecord{}
+
 	err = decoder.Decode(&records)
 	if err != nil {
 		if !processExited(err) {
@@ -65,6 +65,24 @@ func poll(stdout io.Reader, zone ncasn.Zone, channel chan pollingResult) {
 	zone.Records.Hidden = records
 
 	channel <- pollingResult{Zone: &zone}
+}
+
+func cleanupChildren(handles []*exec.Cmd) error {
+	var retErr error
+
+	for _, handle := range handles {
+		err := handle.Process.Kill()
+		if err != nil {
+			retErr = err
+		}
+
+		err = handle.Wait() // Cleanup
+		if err != nil {
+			retErr = err
+		}
+	}
+
+	return retErr
 }
 
 func spawnSubprocesses(zone ncasn.Zone, subCount int, threads int, path string) (*ncasn.Zone, error) {
@@ -103,15 +121,21 @@ func spawnSubprocesses(zone ncasn.Zone, subCount int, threads int, path string) 
 		}
 
 		go poll(stdout, zone, channel)
+
 		handles = append(handles, cmd)
 	}
 
 	ret := <-channel
 
-	for _, handle := range handles {
-		handle.Process.Kill()
-		handle.Wait() // Cleanup
+	err := cleanupChildren(handles)
+
+	if ret.Error != nil {
+		return nil, ret.Error
 	}
 
-	return ret.Zone, ret.Error
+	if err != nil {
+		return nil, err
+	}
+
+	return ret.Zone, nil
 }

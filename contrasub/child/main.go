@@ -48,6 +48,7 @@ func main() {
 	decoder := gob.NewDecoder(os.Stdin)
 
 	var subCount int
+
 	err := decoder.Decode(&subCount)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -55,6 +56,7 @@ func main() {
 	}
 
 	var records []ncasn.HiddenDomainRecord
+
 	err = decoder.Decode(&records)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -70,6 +72,7 @@ func main() {
 	grind(&zone, subCount)
 
 	encoder := gob.NewEncoder(os.Stdout)
+
 	err = encoder.Encode(zone.Nonce)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

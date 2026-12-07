@@ -138,6 +138,7 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 
 	for _, sub := range flipped {
 		first := true
+
 		for _, record := range records {
 			if *record.NameString() != sub {
 				continue
@@ -309,6 +310,7 @@ func startGoroutines(zone ncasn.Zone, subCount int, threads int) ncasn.Zone {
 	}
 
 	ret := <-channel
+
 	close(done)
 
 	return ret
