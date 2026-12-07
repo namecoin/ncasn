@@ -18,9 +18,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package main
 
 import (
+	"crypto/rand"
+	"encoding/gob"
 	"flag"
+	"os"
+	"os/exec"
 	"runtime"
 	"strconv"
+	"sync"
 	"testing"
 
 	"github.com/namecoin/ncasn"
@@ -29,6 +34,7 @@ import (
 
 var domainCount = flag.Int("count", -1, "Number of subdomains to use in the benchmark")
 var childPath = flag.String("childpath", "", "Path of the executable used for more efficient grinding parallelism, an empty string means using goroutines")
+var nonces = flag.Int("nonces", -1, "Number of nonces to test in the nonce benchmark")
 
 func Benchmark_time(b *testing.B) {
 	var records []ncasn.HiddenDomainRecord
@@ -56,6 +62,92 @@ func Benchmark_time(b *testing.B) {
 		err := contrasub.PreProcess(&zone, &contrasub.Opts{Threads: runtime.GOMAXPROCS(0), BinaryPath: path})
 		if err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+func Benchmark_nonces(b *testing.B) {
+	var records []ncasn.HiddenDomainRecord
+
+	for i := 0; i < *domainCount; i++ {
+		record := ncasn.HiddenDomainRecord{
+			RecordData: ncasn.RecordUnion{
+				A: &ncasn.A{
+					Target: []byte{0, 0, 0, byte(i)},
+				},
+			},
+		}
+		record.SetName(strconv.Itoa(i))
+		records = append(records, record)
+	}
+
+	zone := ncasn.Zone{Records: ncasn.RecordsUnion{Hidden: records}}
+	subCount := contrasub.GetUniqueSubNames(records)
+
+	procs := runtime.GOMAXPROCS(0)
+	perProcess := *nonces / procs
+
+	if *childPath == "" {
+		var wg sync.WaitGroup
+
+		b.ResetTimer()
+		for range procs {
+			copy := zone
+
+			nonceSize := 8
+			copy.Nonce = make([]byte, nonceSize)
+
+			wg.Go(func() {
+				for range perProcess {
+					rand.Read(copy.Nonce)
+					contrasub.TestNonce(&copy, subCount)
+				}
+			})
+		}
+		wg.Wait()
+	} else {
+		var handles []*exec.Cmd
+
+		b.ResetTimer()
+		for range procs {
+			copy := zone
+
+			nonceSize := 8
+			copy.Nonce = make([]byte, nonceSize)
+
+			cmd := exec.Command(*childPath, strconv.Itoa(perProcess))
+			cmd.Stderr = os.Stderr
+
+			stdin, err := cmd.StdinPipe()
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			err = cmd.Start()
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			encoder := gob.NewEncoder(stdin)
+
+			err = encoder.Encode(subCount)
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			err = encoder.Encode(zone.Records.Hidden)
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			handles = append(handles, cmd)
+		}
+
+		for _, handle := range handles {
+			err := handle.Wait()
+			if err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }

@@ -22,15 +22,13 @@ import (
 	"encoding/gob"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/namecoin/ncasn"
 	"github.com/namecoin/ncasn/contrasub"
 )
 
 func grind(zone *ncasn.Zone, subCount int) {
-	nonceSize := 8
-	zone.Nonce = make([]byte, nonceSize)
-
 	invalid := true
 	for invalid {
 		rand.Read(zone.Nonce)
@@ -41,6 +39,14 @@ func grind(zone *ncasn.Zone, subCount int) {
 		if !invalid {
 			zone.Records.Hidden = contrasub.SortRecords(mapped, zone.Records.Hidden)
 		}
+	}
+}
+
+// grindNonces tests an arbitrary number of nonces, mainly useful for benchmarking.
+func grindNonces(zone *ncasn.Zone, subCount int, n int64) {
+	for range n {
+		rand.Read(zone.Nonce)
+		contrasub.TestNonce(zone, subCount)
 	}
 }
 
@@ -63,10 +69,31 @@ func main() {
 		os.Exit(1)
 	}
 
+	nonceSize := 8
+
 	zone := ncasn.Zone{
 		Records: ncasn.RecordsUnion{
 			Hidden: records,
 		},
+		Nonce: make([]byte, nonceSize),
+	}
+
+	var nonces int64 = -1
+	if len(os.Args) == 2 {
+		arg, err := strconv.ParseInt(os.Args[1], 10, 64)
+
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+
+		nonces = arg
+	}
+
+	if nonces != -1 {
+		grindNonces(&zone, subCount, nonces)
+
+		return
 	}
 
 	grind(&zone, subCount)
