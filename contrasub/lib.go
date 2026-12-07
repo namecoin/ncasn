@@ -58,9 +58,9 @@ func GetUniqueSubIndices(records []ncasn.HiddenDomainRecord) int {
 }
 
 // CalculateIndex returns the contrasub index derived of a subdomain with a given zone's nonce.
-func CalculateIndex(zone *ncasn.Zone, sub string) (*uint16, error) {
+func CalculateIndex(zone *ncasn.Zone, sub string) (uint16, error) {
 	if zone.Nonce == nil {
-		return nil, ErrNotHidden
+		return 0, ErrNotHidden
 	}
 
 	return CalculateIndexWithCount(zone, sub, GetUniqueSubIndices(zone.Records.Hidden))
@@ -69,13 +69,13 @@ func CalculateIndex(zone *ncasn.Zone, sub string) (*uint16, error) {
 var prefixBytes = []byte("Contrasub-NMC:")
 
 // CalculateIndexWithCount allows the caller to provide the number of unique subdomains to avoid redundantly calculating it in a loop.
-func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (*uint16, error) {
+func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (uint16, error) {
 	return calculateIndexWithState(zone, sub, count, nil)
 }
 
-func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) (*uint16, error) {
+func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) (uint16, error) {
 	if zone.Nonce == nil {
-		return nil, ErrNotHidden
+		return 0, ErrNotHidden
 	}
 
 	if slice == nil {
@@ -91,10 +91,16 @@ func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []by
 	// count = cast is known to be less than 65535 at compile time
 	index := uint16(trunc % cast) // nolint: gosec
 
-	return &index, nil
+	return index, nil
 }
 
-func pollDone(done chan struct{}) bool {
+func pollDone(done chan struct{}, counter *int) bool {
+	if *counter != 5 {
+		*counter++
+
+		return false
+	}
+
 	select {
 	case <-done:
 		return true
@@ -103,16 +109,13 @@ func pollDone(done chan struct{}) bool {
 	}
 }
 
-func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[string]uint16, zone *ncasn.Zone, subCount int, ctx []byte) bool {
+func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx []byte) bool {
 	sub := *record.NameString()
 
-	_, found := mapped[sub]
-	if found {
-		return true
-	}
+	slices.Contains(*found, sub)
 
 	index, _ := calculateIndexWithState(zone, sub, subCount, ctx)
-	if slices.Contains(*indices, *index) {
+	if slices.Contains(*indices, index) {
 		return false
 	}
 
@@ -120,7 +123,7 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 
 	for _, alias := range record.GetAliases() {
 		aliasIdx, _ := calculateIndexWithState(zone, alias, subCount, ctx)
-		if *aliasIdx != *index {
+		if aliasIdx != index {
 			skip = true
 
 			break
@@ -131,8 +134,8 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 		return false
 	}
 
-	*indices = append(*indices, *index)
-	mapped[sub] = *index
+	*indices = append(*indices, index)
+	*found = append(*found, sub)
 
 	return true
 }
@@ -173,7 +176,8 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 
 func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{}) {
 	invalid := true
-	for invalid && !pollDone(quit) {
+	quitCounter := 0
+	for invalid && !pollDone(quit, &quitCounter) {
 		rand.Read(zone.Nonce)
 
 		mapped := testNonce(&zone, subCount, quit)
@@ -198,24 +202,31 @@ func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
 }
 
 func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]uint16 {
-	indices := []uint16{}
-	mapped := map[string]uint16{}
+	indices := make([]uint16, subCount)
+	subs := make([]string, subCount)
 	ctx := slices.Concat(prefixBytes, zone.Nonce)
+	quitCounter := 0
 
 	for i := range zone.Records.Hidden {
-		if quit != nil && pollDone(quit) {
+		if quit != nil && pollDone(quit, &quitCounter) {
 			return nil
 		}
 
 		record := &zone.Records.Hidden[i]
 
-		if !testRecord(record, &indices, mapped, zone, subCount, ctx) {
+		if !testRecord(record, &indices, &subs, zone, subCount, ctx) {
 			break
 		}
 	}
 
 	if len(indices) != subCount {
 		return nil
+	}
+
+	mapped := make(map[string]uint16, subCount)
+	for _, sub := range subs {
+		idx, _ := calculateIndexWithState(zone, sub, subCount, ctx)
+		mapped[sub] = idx
 	}
 
 	return mapped
@@ -379,7 +390,7 @@ func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 	var currIdx uint16
 
 	for _, record := range zone.Records.Hidden {
-		if currIdx > *idx {
+		if currIdx > idx {
 			break
 		}
 
@@ -387,7 +398,7 @@ func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 			currIdx++
 		}
 
-		if currIdx < *idx {
+		if currIdx < idx {
 			continue
 		}
 
