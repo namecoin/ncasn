@@ -70,12 +70,21 @@ var prefixBytes = []byte("Contrasub-NMC:")
 
 // CalculateIndexWithCount allows the caller to provide the number of unique subdomains to avoid redundantly calculating it in a loop.
 func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (*uint16, error) {
+	return calculateIndexWithState(zone, sub, count, nil)
+}
+
+func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) (*uint16, error) {
 	if zone.Nonce == nil {
 		return nil, ErrNotHidden
 	}
 
-	concat := slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
-	hash := blake2s.Sum256(concat)
+	if slice == nil {
+		slice = slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
+	} else {
+		slice = append(slice[len(prefixBytes)+8:], []byte(sub)...)
+	}
+
+	hash := blake2s.Sum256(slice)
 	trunc := binary.BigEndian.Uint64(hash[:8])
 	// Known to be positive at compile time
 	cast := uint64(count) // nolint: gosec
@@ -94,7 +103,7 @@ func pollDone(done chan struct{}) bool {
 	}
 }
 
-func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[string]uint16, zone *ncasn.Zone, subCount int) bool {
+func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[string]uint16, zone *ncasn.Zone, subCount int, ctx []byte) bool {
 	sub := *record.NameString()
 
 	_, found := mapped[sub]
@@ -102,7 +111,7 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 		return true
 	}
 
-	index, _ := CalculateIndexWithCount(zone, sub, subCount)
+	index, _ := calculateIndexWithState(zone, sub, subCount, ctx)
 	if slices.Contains(*indices, *index) {
 		return false
 	}
@@ -110,7 +119,7 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, mapped map[
 	skip := false
 
 	for _, alias := range record.GetAliases() {
-		aliasIdx, _ := CalculateIndexWithCount(zone, alias, subCount)
+		aliasIdx, _ := calculateIndexWithState(zone, alias, subCount, ctx)
 		if *aliasIdx != *index {
 			skip = true
 
@@ -191,6 +200,7 @@ func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
 func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]uint16 {
 	indices := []uint16{}
 	mapped := map[string]uint16{}
+	ctx := slices.Concat(prefixBytes, zone.Nonce)
 
 	for i := range zone.Records.Hidden {
 		if quit != nil && pollDone(quit) {
@@ -199,7 +209,7 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]ui
 
 		record := &zone.Records.Hidden[i]
 
-		if !testRecord(record, &indices, mapped, zone, subCount) {
+		if !testRecord(record, &indices, mapped, zone, subCount, ctx) {
 			break
 		}
 	}
