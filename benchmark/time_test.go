@@ -18,12 +18,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/gob"
 	"flag"
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
@@ -103,6 +105,10 @@ func spawnChild(zone ncasn.Zone, nonces int, subCount int) (*exec.Cmd, error) {
 func spawnGoroutine(zone ncasn.Zone, nonces int, subCount int, wg *sync.WaitGroup) {
 	nonceSize := 8
 	zone.Nonce = make([]byte, nonceSize)
+
+	slices.SortFunc(zone.Records.Hidden, func(a ncasn.HiddenDomainRecord, b ncasn.HiddenDomainRecord) int {
+		return cmp.Compare(*a.NameString(), *b.NameString())
+	})
 
 	wg.Go(func() {
 		ctx := contrasub.NewGrindCtx(subCount)
