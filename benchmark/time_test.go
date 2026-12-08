@@ -105,9 +105,11 @@ func spawnGoroutine(zone ncasn.Zone, nonces int, subCount int, wg *sync.WaitGrou
 	zone.Nonce = make([]byte, nonceSize)
 
 	wg.Go(func() {
+		ctx := contrasub.NewGrindCtx(subCount)
+
 		for range nonces {
 			rand.Read(zone.Nonce)
-			contrasub.TestNonce(&zone, subCount)
+			contrasub.TestNonceWithCtx(&zone, subCount, ctx)
 		}
 	})
 }
