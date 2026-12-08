@@ -78,16 +78,18 @@ func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (uint16, e
 }
 
 func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) uint16 {
+	nonceSize := 0
+
 	if slice == nil {
 		slice = slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
 	} else {
-		baseLen := len(prefixBytes) + 8
+		baseLen := len(prefixBytes) + nonceSize
 		copy(slice[baseLen:], []byte(sub))
 		slice = slice[:baseLen+len(sub)]
 	}
 
 	hash := blake2s.Sum256(slice)
-	trunc := binary.BigEndian.Uint64(hash[:8])
+	trunc := binary.BigEndian.Uint64(hash[:nonceSize])
 	// Known to be positive at compile time
 	cast := uint64(count) // nolint: gosec
 	// count = cast is known to be less than 65535 at compile time
@@ -97,11 +99,13 @@ func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []by
 }
 
 func pollDone(done chan struct{}, counter *int) bool {
-	if *counter != 5 {
+	threshold := 5
+	if *counter != threshold {
 		*counter++
 
 		return false
 	}
+
 	*counter = 0
 
 	select {
@@ -181,8 +185,11 @@ type GrindContext struct {
 }
 
 func NewGrindCtx(subCount int) GrindContext {
+	nonceSize := 8
+	maxSubSize := 247
+
 	ret := GrindContext{
-		Data:    make([]byte, len(prefixBytes)+8+247),
+		Data:    make([]byte, len(prefixBytes)+nonceSize+maxSubSize),
 		Indices: make([]uint16, 0, subCount),
 		Subs:    make([]string, 0, subCount),
 	}
@@ -226,7 +233,7 @@ func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
 	return testNonce(zone, subCount, nil, NewGrindCtx(subCount))
 }
 
-// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases. The records must be sorted by their domains.
+// TestNonceWithCtx checks if the zone's nonce produces no collisions between its records, except for possible aliases. The records must be sorted by their domains.
 // subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
 // ctx should be the return value of NewGrindCtx().
 // The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
@@ -242,6 +249,7 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}, ctx GrindCont
 	quitCounter := 0
 
 	var lastName string
+
 	for i := range zone.Records.Hidden {
 		if quit != nil && pollDone(quit, &quitCounter) {
 			return nil
