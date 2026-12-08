@@ -112,14 +112,14 @@ func pollDone(done chan struct{}, counter *int) bool {
 	}
 }
 
-func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx []byte) bool {
+func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx GrindContext) bool {
 	sub := *record.NameString()
 
 	if slices.Contains(*found, sub) {
 		return true
 	}
 
-	index, _ := calculateIndexWithState(zone, sub, subCount, ctx)
+	index, _ := calculateIndexWithState(zone, sub, subCount, ctx.Data)
 	if slices.Contains(*indices, index) {
 		return false
 	}
@@ -127,7 +127,7 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]st
 	skip := false
 
 	for _, alias := range record.GetAliases() {
-		aliasIdx, _ := calculateIndexWithState(zone, alias, subCount, ctx)
+		aliasIdx, _ := calculateIndexWithState(zone, alias, subCount, ctx.Data)
 		if aliasIdx != index {
 			skip = true
 
@@ -179,13 +179,34 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 	return sorted
 }
 
+type GrindContext struct {
+	Data    []byte
+	Indices []uint16
+	Subs    []string
+}
+
+func NewGrindCtx(subCount int) GrindContext {
+	ret := GrindContext{
+		Data:    make([]byte, len(prefixBytes)+8+247),
+		Indices: make([]uint16, 0, subCount),
+		Subs:    make([]string, 0, subCount),
+	}
+
+	copy(ret.Data, prefixBytes)
+
+	return ret
+}
+
 func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{}) {
 	invalid := true
 	quitCounter := 0
+
+	ctx := NewGrindCtx(subCount)
+
 	for invalid && !pollDone(quit, &quitCounter) {
 		rand.Read(zone.Nonce)
 
-		mapped := testNonce(&zone, subCount, quit)
+		mapped := testNonce(&zone, subCount, quit, ctx)
 		invalid = mapped == nil
 
 		if !invalid {
@@ -203,16 +224,21 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 // subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
 // The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
 func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
-	return testNonce(zone, subCount, nil)
+	return testNonce(zone, subCount, nil, NewGrindCtx(subCount))
 }
 
-func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]uint16 {
-	indices := make([]uint16, 0, subCount)
-	subs := make([]string, 0, subCount)
+// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases.
+// subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
+// ctx should be the return value of NewGrindCtx().
+// The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
+func TestNonceWithCtx(zone *ncasn.Zone, subCount int, ctx GrindContext) map[string]uint16 {
+	return testNonce(zone, subCount, nil, ctx)
+}
 
-	ctx := make([]byte, len(prefixBytes)+8+247)
-	copy(ctx, prefixBytes)
-	copy(ctx[len(prefixBytes):], zone.Nonce)
+func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}, ctx GrindContext) map[string]uint16 {
+	copy(ctx.Data[len(prefixBytes):], zone.Nonce)
+	ctx.Indices = ctx.Indices[:0]
+	ctx.Subs = ctx.Subs[:0]
 
 	quitCounter := 0
 
@@ -223,18 +249,18 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]ui
 
 		record := &zone.Records.Hidden[i]
 
-		if !testRecord(record, &indices, &subs, zone, subCount, ctx) {
+		if !testRecord(record, &ctx.Indices, &ctx.Subs, zone, subCount, ctx) {
 			break
 		}
 	}
 
-	if len(indices) != subCount {
+	if len(ctx.Indices) != subCount {
 		return nil
 	}
 
 	mapped := make(map[string]uint16, subCount)
-	for _, sub := range subs {
-		idx, _ := calculateIndexWithState(zone, sub, subCount, ctx)
+	for _, sub := range ctx.Subs {
+		idx, _ := calculateIndexWithState(zone, sub, subCount, ctx.Data)
 		mapped[sub] = idx
 	}
 

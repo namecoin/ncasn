@@ -29,11 +29,13 @@ import (
 )
 
 func grind(zone *ncasn.Zone, subCount int) {
+	ctx := contrasub.NewGrindCtx(subCount)
+
 	invalid := true
 	for invalid {
 		rand.Read(zone.Nonce)
 
-		mapped := contrasub.TestNonce(zone, subCount)
+		mapped := contrasub.TestNonceWithCtx(zone, subCount, ctx)
 		invalid = mapped == nil
 
 		if !invalid {
@@ -44,9 +46,11 @@ func grind(zone *ncasn.Zone, subCount int) {
 
 // grindNonces tests an arbitrary number of nonces, mainly useful for benchmarking.
 func grindNonces(zone *ncasn.Zone, subCount int, n int64) {
+	ctx := contrasub.NewGrindCtx(subCount)
+
 	for range n {
 		rand.Read(zone.Nonce)
-		contrasub.TestNonce(zone, subCount)
+		contrasub.TestNonceWithCtx(zone, subCount, ctx)
 	}
 }
 
