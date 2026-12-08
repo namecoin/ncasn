@@ -207,8 +207,8 @@ func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
 }
 
 func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]uint16 {
-	indices := make([]uint16, subCount)
-	subs := make([]string, subCount)
+	indices := make([]uint16, 0, subCount)
+	subs := make([]string, 0, subCount)
 
 	ctx := make([]byte, len(prefixBytes)+8+247)
 	copy(ctx, prefixBytes)
