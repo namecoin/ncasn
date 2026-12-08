@@ -18,10 +18,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/gob"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/namecoin/ncasn"
@@ -30,6 +32,10 @@ import (
 
 func grind(zone *ncasn.Zone, subCount int) {
 	ctx := contrasub.NewGrindCtx(subCount)
+
+	slices.SortFunc(zone.Records.Hidden, func(a ncasn.HiddenDomainRecord, b ncasn.HiddenDomainRecord) int {
+		return cmp.Compare(*a.NameString(), *b.NameString())
+	})
 
 	invalid := true
 	for invalid {
@@ -47,6 +53,10 @@ func grind(zone *ncasn.Zone, subCount int) {
 // grindNonces tests an arbitrary number of nonces, mainly useful for benchmarking.
 func grindNonces(zone *ncasn.Zone, subCount int, n int64) {
 	ctx := contrasub.NewGrindCtx(subCount)
+
+	slices.SortFunc(zone.Records.Hidden, func(a ncasn.HiddenDomainRecord, b ncasn.HiddenDomainRecord) int {
+		return cmp.Compare(*a.NameString(), *b.NameString())
+	})
 
 	for range n {
 		rand.Read(zone.Nonce)

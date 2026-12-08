@@ -112,12 +112,8 @@ func pollDone(done chan struct{}, counter *int) bool {
 	}
 }
 
-func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx []byte) bool {
+func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, zone *ncasn.Zone, subCount int, ctx []byte) bool {
 	sub := *record.NameString()
-
-	if slices.Contains(*found, sub) {
-		return true
-	}
 
 	index := calculateIndexWithState(zone, sub, subCount, ctx)
 	if slices.Contains(*indices, index) {
@@ -140,7 +136,6 @@ func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]st
 	}
 
 	*indices = append(*indices, index)
-	*found = append(*found, sub)
 
 	return true
 }
@@ -201,6 +196,10 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 	invalid := true
 	quitCounter := 0
 
+	slices.SortFunc(zone.Records.Hidden, func(a ncasn.HiddenDomainRecord, b ncasn.HiddenDomainRecord) int {
+		return cmp.Compare(*a.NameString(), *b.NameString())
+	})
+
 	ctx := NewGrindCtx(subCount)
 
 	for invalid && !pollDone(quit, &quitCounter) {
@@ -220,14 +219,14 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 	}
 }
 
-// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases.
+// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases. The records must be sorted by their domains.
 // subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
 // The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
 func TestNonce(zone *ncasn.Zone, subCount int) map[string]uint16 {
 	return testNonce(zone, subCount, nil, NewGrindCtx(subCount))
 }
 
-// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases.
+// TestNonce checks if the zone's nonce produces no collisions between its records, except for possible aliases. The records must be sorted by their domains.
 // subCount should be the return value of GetUniqueSubNames(zone.Records.Hidden).
 // ctx should be the return value of NewGrindCtx().
 // The return value is nil in the event of any undesired collisions, otherwise it is a map of subdomains to their indices.
@@ -242,6 +241,7 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}, ctx GrindCont
 
 	quitCounter := 0
 
+	var lastName string
 	for i := range zone.Records.Hidden {
 		if quit != nil && pollDone(quit, &quitCounter) {
 			return nil
@@ -249,7 +249,14 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}, ctx GrindCont
 
 		record := &zone.Records.Hidden[i]
 
-		if !testRecord(record, &ctx.Indices, &ctx.Subs, zone, subCount, ctx.Data) {
+		if i != 0 && lastName == *record.NameString() {
+			continue
+		}
+
+		lastName = *record.NameString()
+		ctx.Subs = append(ctx.Subs, lastName)
+
+		if !testRecord(record, &ctx.Indices, zone, subCount, ctx.Data) {
 			break
 		}
 	}
