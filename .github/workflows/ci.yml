@@ -18,7 +18,9 @@ jobs:
   lint:
     name: Go Lint ${{ matrix.goos }} ${{ matrix.lint.name }}
     runs-on: ubuntu-24.04
-    container: golang:latest
+    container:
+      image: golang:latest
+      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -105,7 +107,9 @@ jobs:
             image: fedora:rawhide
             package_manager: dnf
             install_go_package: true
-    container: ${{ matrix.image }}
+    container:
+      image: ${{ matrix.image }}
+      options: --user 1001
     steps:
       - name: Install Go compiler
         if: matrix.package_manager == 'apt' && matrix.install_go_package
