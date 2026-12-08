@@ -73,18 +73,28 @@ func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (uint16, e
 	return calculateIndexWithState(zone, sub, count, nil)
 }
 
-func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) (uint16, error) {
+func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice *[]byte) (uint16, error) {
 	if zone.Nonce == nil {
 		return 0, ErrNotHidden
 	}
 
 	if slice == nil {
-		slice = slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
+		tmp := slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
+		slice = &tmp
 	} else {
-		slice = append(slice[len(prefixBytes)+8:], []byte(sub)...)
+		baseLen := len(prefixBytes) + 8
+		needed := baseLen + len(sub)
+		// If the slice isn't big enough, just allocate a new one, otherwise optimize it by overwriting the relevant data and setting the length.
+		if len(*slice) < needed {
+			*slice = slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
+		} else {
+			copy((*slice)[baseLen:], []byte(sub))
+			tmp := (*slice)[:needed]
+			*slice = tmp
+		}
 	}
 
-	hash := blake2s.Sum256(slice)
+	hash := blake2s.Sum256(*slice)
 	trunc := binary.BigEndian.Uint64(hash[:8])
 	// Known to be positive at compile time
 	cast := uint64(count) // nolint: gosec
@@ -110,7 +120,7 @@ func pollDone(done chan struct{}, counter *int) bool {
 	}
 }
 
-func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx []byte) bool {
+func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx *[]byte) bool {
 	sub := *record.NameString()
 
 	if slices.Contains(*found, sub) {
@@ -217,7 +227,7 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]ui
 
 		record := &zone.Records.Hidden[i]
 
-		if !testRecord(record, &indices, &subs, zone, subCount, ctx) {
+		if !testRecord(record, &indices, &subs, zone, subCount, &ctx) {
 			break
 		}
 	}
@@ -228,7 +238,7 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}) map[string]ui
 
 	mapped := make(map[string]uint16, subCount)
 	for _, sub := range subs {
-		idx, _ := calculateIndexWithState(zone, sub, subCount, ctx)
+		idx, _ := calculateIndexWithState(zone, sub, subCount, &ctx)
 		mapped[sub] = idx
 	}
 
