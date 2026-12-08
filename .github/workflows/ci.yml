@@ -18,9 +18,7 @@ jobs:
   lint:
     name: Go Lint ${{ matrix.goos }} ${{ matrix.lint.name }}
     runs-on: ubuntu-24.04
-    container:
-      image: golang:latest
-      options: --user 1001
+    container: golang:latest
     strategy:
       fail-fast: false
       matrix:
@@ -107,9 +105,7 @@ jobs:
             image: fedora:rawhide
             package_manager: dnf
             install_go_package: true
-    container:
-      image: ${{ matrix.image }}
-      options: --user 1001
+    container: ${{ matrix.image }}
     steps:
       - name: Install Go compiler
         if: matrix.package_manager == 'apt' && matrix.install_go_package
@@ -122,7 +118,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+        run: chown -R 1001 $GITHUB_WORKSPACE
       - name: Test
+        shell: sudo -u 1001 -E bash -e {0}
         run: |
           gopath="$(go env GOPATH)"
           export GOPATH="$gopath"
