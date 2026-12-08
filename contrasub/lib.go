@@ -100,6 +100,7 @@ func pollDone(done chan struct{}, counter *int) bool {
 
 		return false
 	}
+	*counter = 0
 
 	select {
 	case <-done:
@@ -112,7 +113,9 @@ func pollDone(done chan struct{}, counter *int) bool {
 func testRecord(record *ncasn.HiddenDomainRecord, indices *[]uint16, found *[]string, zone *ncasn.Zone, subCount int, ctx []byte) bool {
 	sub := *record.NameString()
 
-	slices.Contains(*found, sub)
+	if slices.Contains(*found, sub) {
+		return true
+	}
 
 	index, _ := calculateIndexWithState(zone, sub, subCount, ctx)
 	if slices.Contains(*indices, index) {
