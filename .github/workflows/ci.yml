@@ -118,9 +118,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-        run: chown -R 1001 $GITHUB_WORKSPACE
+      - name: Ensure directory ownership
+        run: chown -R "$(whoami)" $GITHUB_WORKSPACE
       - name: Test
-        shell: sudo -u 1001 -E bash -e {0}
         run: |
           gopath="$(go env GOPATH)"
           export GOPATH="$gopath"
