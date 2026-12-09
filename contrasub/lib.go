@@ -98,16 +98,7 @@ func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []by
 	return index
 }
 
-func pollDone(done chan struct{}, counter *int) bool {
-	threshold := 5
-	if *counter != threshold {
-		*counter++
-
-		return false
-	}
-
-	*counter = 0
-
+func pollDone(done chan struct{}) bool {
 	select {
 	case <-done:
 		return true
@@ -201,7 +192,6 @@ func NewGrindCtx(subCount int) GrindContext {
 
 func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{}) {
 	invalid := true
-	quitCounter := 0
 
 	slices.SortFunc(zone.Records.Hidden, func(a ncasn.HiddenDomainRecord, b ncasn.HiddenDomainRecord) int {
 		return cmp.Compare(*a.NameString(), *b.NameString())
@@ -209,7 +199,7 @@ func grind(zone ncasn.Zone, subCount int, ret chan ncasn.Zone, quit chan struct{
 
 	ctx := NewGrindCtx(subCount)
 
-	for invalid && !pollDone(quit, &quitCounter) {
+	for invalid && !pollDone(quit) {
 		rand.Read(zone.Nonce)
 
 		mapped := testNonce(&zone, subCount, quit, ctx)
@@ -246,12 +236,10 @@ func testNonce(zone *ncasn.Zone, subCount int, quit chan struct{}, ctx GrindCont
 	ctx.Indices = ctx.Indices[:0]
 	ctx.Subs = ctx.Subs[:0]
 
-	quitCounter := 0
-
 	var lastName string
 
 	for i := range zone.Records.Hidden {
-		if quit != nil && pollDone(quit, &quitCounter) {
+		if quit != nil && pollDone(quit) {
 			return nil
 		}
 
