@@ -78,7 +78,7 @@ func CalculateIndexWithCount(zone *ncasn.Zone, sub string, count int) (uint16, e
 }
 
 func calculateIndexWithState(zone *ncasn.Zone, sub string, count int, slice []byte) uint16 {
-	nonceSize := 0
+	nonceSize := 8
 
 	if slice == nil {
 		slice = slices.Concat(prefixBytes, zone.Nonce, []byte(sub))
