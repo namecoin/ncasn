@@ -488,9 +488,10 @@ func compareBin(zones []util.Zone, encoding ncasn.EncodingType, aper int, uper i
 	return final.TypeLen
 }
 
-func typesFromRecords(records []util.GenericNameRecord) []string {
+func typesFromZone(zone *util.Zone) []string {
 	var ret []string
 
+	records := zone.Zone.Records
 	for _, record := range records {
 		ref := reflect.ValueOf(record.RecordData)
 		choice := ncasn.GetChoice(ref)
@@ -508,8 +509,13 @@ func typesFromRecords(records []util.GenericNameRecord) []string {
 	}
 
 	slices.Sort(ret)
+	ret = slices.Compact(ret)
 
-	return slices.Compact(ret)
+	for _, unknown := range zone.UnknownJson {
+		ret = append(ret, "JSON-"+unknown)
+	}
+
+	return ret
 }
 
 func compareEncoding(zones []util.Zone, encoding ncasn.EncodingType, bin bool, aper []int, uper []int, hidden bool) []int {
@@ -533,7 +539,7 @@ func compareEncoding(zones []util.Zone, encoding ncasn.EncodingType, bin bool, a
 	bins := map[string][]util.Zone{}
 
 	for _, zone := range zones {
-		types := "(" + strings.Join(typesFromRecords(zone.Zone.Records), ", ") + ")"
+		types := "(" + strings.Join(typesFromZone(&zone), ", ") + ")"
 		bins[types] = append(bins[types], zone)
 	}
 

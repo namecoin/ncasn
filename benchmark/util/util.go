@@ -215,12 +215,13 @@ type GenericZone struct {
 }
 
 type Zone struct {
-	Zone     *GenericZone
-	Json     string
-	Cbor     *CborRecords
-	Tor      *TorRecords
-	Coverage float64
-	Base     string
+	Zone        *GenericZone
+	Json        string
+	Cbor        *CborRecords
+	Tor         *TorRecords
+	Coverage    float64
+	Base        string
+	UnknownJson []string
 }
 
 func ParseDsDigest(digestType uint8, bytes []byte) (*ncasn.DsDigestUnion, error) {

@@ -80,7 +80,7 @@ func parseTypeOrSlice[E any](value any) ([]E, error) {
 
 // Short of giving every field type its own function, there probably isn't much that can be done here to get the complexity under the limit.
 // nolint: gocognit, cyclop, funlen
-func handleField(key string, value any, name string, skipped *int, parent map[string]any) ([]util.GenericNameRecord, error) {
+func handleField(key string, value any, name string, skipped *int, parent map[string]any, unknown *[]string) ([]util.GenericNameRecord, error) {
 	ret := []util.GenericNameRecord{}
 
 	switch key {
@@ -166,7 +166,7 @@ func handleField(key string, value any, name string, skipped *int, parent map[st
 						relName = kMap + "." + name
 					}
 
-					nested, err := handleField(kNested, vNested, relName, skipped, cast)
+					nested, err := handleField(kNested, vNested, relName, skipped, cast, unknown)
 					if err == nil {
 						ret = append(ret, nested...)
 					} else {
@@ -805,6 +805,10 @@ func handleField(key string, value any, name string, skipped *int, parent map[st
 				ret = append(ret, *decoded)
 			}
 		}
+	default:
+		if !slices.Contains(*unknown, key) {
+			*unknown = append(*unknown, key)
+		}
 	}
 
 	return ret, nil
@@ -905,6 +909,7 @@ type zoneWithCoverage struct {
 	Zone    *util.GenericZone
 	Total   int
 	Skipped int
+	Unknown []string
 }
 
 func fixNs(index int, record *ncasn.NSIP, obj map[string]any) {
@@ -995,7 +1000,7 @@ func jsonToZone(data *Name) (*zoneWithCoverage, error) {
 			continue
 		}
 
-		record, err := handleField(key, value, "", &coverage.Skipped, parsed)
+		record, err := handleField(key, value, "", &coverage.Skipped, parsed, &coverage.Unknown)
 		if err != nil {
 			fmt.Printf("Error while parsing %s for %s: %s\n", key, data.Name, err.Error())
 
@@ -1036,7 +1041,7 @@ func handleNs(records []util.GenericNameRecord, parsed map[string]any) []util.Ge
 	return applySuppression(records)
 }
 
-func combine(zone *util.GenericZone, json *Name, hidden bool) (*util.Zone, error) {
+func combine(zone *util.GenericZone, json *Name, hidden bool, unknown []string) (*util.Zone, error) {
 	slices.SortFunc(zone.Records, util.CmpRecords)
 
 	cborEncoded, err := cbor.RecordsToCbor(zone.Records, hidden)
@@ -1050,11 +1055,12 @@ func combine(zone *util.GenericZone, json *Name, hidden bool) (*util.Zone, error
 	}
 
 	return &util.Zone{
-		Zone: zone,
-		Json: json.Value,
-		Cbor: cborEncoded,
-		Tor:  torEncoded,
-		Base: strings.TrimPrefix(json.Name, "d/") + ".bit",
+		Zone:        zone,
+		Json:        json.Value,
+		Cbor:        cborEncoded,
+		Tor:         torEncoded,
+		Base:        strings.TrimPrefix(json.Name, "d/") + ".bit",
+		UnknownJson: unknown,
 	}, nil
 }
 
@@ -1096,7 +1102,7 @@ func JsonFileToZones(file string, hidden bool) ([]util.Zone, error) {
 		}
 
 		if zone != nil {
-			merged, err := combine(zone.Zone, &name, hidden)
+			merged, err := combine(zone.Zone, &name, hidden, zone.Unknown)
 			if err != nil {
 				return nil, err
 			}
