@@ -25,6 +25,7 @@ import (
 	"github.com/namecoin/ncasn/contrasub"
 )
 
+// nolint: cyclop, funlen
 func Test_e2e(t *testing.T) {
 	records1 := []ncasn.HiddenDomainRecord{
 		contrasub.NewHiddenDomainRecord("1", &ncasn.RecordUnion{A: &ncasn.A{Target: []byte{0, 0, 0, 0}}}),
@@ -50,7 +51,6 @@ func Test_e2e(t *testing.T) {
 		Threads: 1,
 		Deref:   true,
 	})
-
 	if err != nil {
 		t.Fatal(err)
 	}
