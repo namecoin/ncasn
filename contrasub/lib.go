@@ -154,7 +154,7 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 
 	sorted := []ncasn.HiddenDomainRecord{}
 
-	for _, sub := range flipped {
+	for i, sub := range flipped {
 		first := true
 
 		for _, record := range records {
@@ -162,7 +162,7 @@ func SortRecords(mapped map[string]uint16, records []ncasn.HiddenDomainRecord) [
 				continue
 			}
 
-			if first {
+			if first && i != 0 {
 				first = false
 				record.Boundary = true
 			}
@@ -448,7 +448,7 @@ func Lookup(zone *ncasn.Zone, sub string) ([]ncasn.HiddenDomainRecord, error) {
 			currIdx++
 		}
 
-		if currIdx < idx {
+		if currIdx != idx {
 			continue
 		}
 
