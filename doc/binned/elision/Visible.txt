@@ -2169,10 +2169,10 @@ APER: 1.00000 | 1.00 | 7034
 
 Bin (A, Import, Tlsa, map, JSON-_tor, JSON-relay)
 Format: Size ratio | Record coverage | Record count
-JSON: 2.92903 | 1.00 | 10
+JSON: 2.91026 | 1.00 | 10
 Tor: 2.17778 | 0.40 | 4
-CBOR: 1.40000 | 1.00 | 10
-APER: 1.05161 | 1.00 | 10
+CBOR: 1.39103 | 1.00 | 10
+APER: 1.04487 | 1.00 | 10
 
 Bin (A, Import, map)
 Format: Size ratio | Record coverage | Record count
@@ -2491,10 +2491,10 @@ APER: 1.02128 | 1.00 | 2
 
 Bin (A, Tlsa, map)
 Format: Size ratio | Record coverage | Record count
-JSON: 2.26190 | 1.00 | 6
-Tor: 2.17073 | 1.00 | 6
-CBOR: 1.30952 | 1.00 | 6
-APER: 1.02381 | 1.00 | 6
+JSON: 2.20930 | 1.00 | 6
+Tor: 2.11905 | 1.00 | 6
+CBOR: 1.27907 | 1.00 | 6
+APER: 1.00000 | 1.00 | 6
 
 Bin (A, Tlsa, map, JSON-_tor, JSON-relay, JSON-nostr)
 Format: Size ratio | Record coverage | Record count
@@ -4111,7 +4111,7 @@ JSON: 3.26619 | 1.00 | 10
 Tor: 2.25287 | 0.40 | 4
 CBOR: 1.56115 | 1.00 | 10
 APER: 1.17266 | 1.00 | 10
-UPER: 1.11511 | 1.00 | 10
+UPER: 1.12230 | 1.00 | 10
 
 Bin (A, Import, map)
 Format: Size ratio | Record coverage | Record count
@@ -4479,7 +4479,7 @@ JSON: 2.26190 | 1.00 | 6
 Tor: 2.17073 | 1.00 | 6
 CBOR: 1.30952 | 1.00 | 6
 APER: 1.02381 | 1.00 | 6
-UPER: 1.00000 | 1.00 | 6
+UPER: 1.02381 | 1.00 | 6
 
 Bin (A, Tlsa, map, JSON-_tor, JSON-relay, JSON-nostr)
 Format: Size ratio | Record coverage | Record count

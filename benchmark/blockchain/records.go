@@ -753,7 +753,8 @@ func parseTlsaRecord(name string, value []any, skipped *int) (*util.GenericNameR
 		return nil, fmt.Errorf("TLSA selector is not a uint8: %s", err.Error())
 	}
 
-	if *selector > 2 {
+	var c509 uint8 = 2
+	if *selector > c509 {
 		*skipped++
 
 		return nil, fmt.Errorf("unsupported TLSA selector: %d", *selector)

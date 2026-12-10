@@ -54,8 +54,8 @@ Blockchain coverage: 1.00
 
 APER benchmark results:
 Format: Size ratio | Record coverage | Record count
-JSON: 4.00204 | 1.00 | 200719
-Tor: 1.79742 | 0.87 | 174248
+JSON: 4.00205 | 1.00 | 200719
+Tor: 1.79743 | 0.87 | 174248
 CBOR: 1.47293 | 1.00 | 200717
 
 UPER benchmark results:
@@ -67,11 +67,11 @@ APER: 1.02241 | 1.00 | 200719
 
 Mixed radix benchmark results:
 Format: Size ratio | Record coverage | Record count
-JSON: 4.59902 | 1.00 | 200719
-Tor: 2.06631 | 0.87 | 174248
-CBOR: 1.71742 | 1.00 | 200717
-APER: 1.18682 | 1.00 | 200719
-UPER: 1.16081 | 1.00 | 200719
+JSON: 4.59898 | 1.00 | 200719
+Tor: 2.06629 | 0.87 | 174248
+CBOR: 1.71743 | 1.00 | 200717
+APER: 1.18681 | 1.00 | 200719
+UPER: 1.16080 | 1.00 | 200719
 ```
 With elision:  
 Standard benchmark results:
@@ -87,9 +87,9 @@ CBOR: 1.48164 | 1.00 | 200953
 
 UPER benchmark results:
 Format: Size ratio | Record coverage | Record count
-JSON: 4.31636 | 1.00 | 200955
+JSON: 4.31635 | 1.00 | 200955
 Tor: 1.97247 | 0.87 | 174484
-CBOR: 1.52786 | 1.00 | 200953
+CBOR: 1.52785 | 1.00 | 200953
 APER: 1.02916 | 1.00 | 200955
 
 Mixed radix benchmark results:
@@ -107,9 +107,9 @@ Blockchain coverage: 1.00
 
 APER benchmark results:
 Format: Size ratio | Record coverage | Record count
-JSON: 4.00180 | 1.00 | 200722
+JSON: 4.00179 | 1.00 | 200722
 Tor: 1.79719 | 0.87 | 174251
-CBOR: 1.47256 | 1.00 | 200720
+CBOR: 1.47257 | 1.00 | 200720
 
 UPER benchmark results:
 Format: Size ratio | Record coverage | Record count
@@ -120,8 +120,8 @@ APER: 1.02242 | 1.00 | 200722
 
 Mixed radix benchmark results:
 Format: Size ratio | Record coverage | Record count
-JSON: 4.59872 | 1.00 | 200722
-Tor: 2.06601 | 0.87 | 174251
+JSON: 4.59871 | 1.00 | 200722
+Tor: 2.06602 | 0.87 | 174251
 CBOR: 1.71702 | 1.00 | 200720
 APER: 1.18689 | 1.00 | 200722
 UPER: 1.16086 | 1.00 | 200722

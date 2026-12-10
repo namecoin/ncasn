@@ -31,6 +31,8 @@ github.com/namecoin/ncasn v0.0.0-20261209135752-3d1737fa7348 h1:62zk8Uw6e/hzjeKS
 github.com/namecoin/ncasn v0.0.0-20261209135752-3d1737fa7348/go.mod h1:RxhAI/QYMGkwymrPFoGKzORxByHEKsr80e5BISbAgcY=
 github.com/namecoin/ncasn v0.0.0-20261209235406-64e9d13b7fdf h1:Uvg+UOKcwEXJx+8OyOoQK0lDb8o2Jg+w8IBEnN5MI20=
 github.com/namecoin/ncasn v0.0.0-20261209235406-64e9d13b7fdf/go.mod h1:RxhAI/QYMGkwymrPFoGKzORxByHEKsr80e5BISbAgcY=
+github.com/namecoin/ncasn v0.0.0-20261209235828-a1eee7da590a h1:vhIeRANrHU/6SOm8Mbevi8Gt/JA61n6qir/dPE86lyg=
+github.com/namecoin/ncasn v0.0.0-20261209235828-a1eee7da590a/go.mod h1:RxhAI/QYMGkwymrPFoGKzORxByHEKsr80e5BISbAgcY=
 github.com/spaolacci/murmur3 v1.1.0 h1:7c1g84S4BPRrfL5Xrdp6fOJ206sU9y293DDHaoy0bLI=
 github.com/spaolacci/murmur3 v1.1.0/go.mod h1:JwIasOWyU6f++ZhiEuf87xNszmSA2myDM2Kzu9HwQUA=
 github.com/x448/float16 v0.8.4 h1:qLwI1I70+NjRFUR3zs1JPUCgaCXSh3SW62uAKT1mSBM=
