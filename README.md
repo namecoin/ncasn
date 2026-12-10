@@ -129,18 +129,14 @@ UPER: 1.16086 | 1.00 | 200722
 
 Results binned based on the record types in a given zone are available in doc/binned.
 
-Contrasub time complexity benchmark results (`cd benchmark && go test -bench=. -benchtime=300x -args -count=20`):
-```
-goos: linux
-goarch: amd64
-pkg: github.com/namecoin/ncasn/benchmark
-cpu: 11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz
-Benchmark_time-12            300        13932216914 ns/op
-PASS
-ok      github.com/namecoin/ncasn/benchmark     4179.694s
-```
-
 Contrasub size results are heavily affected by whether record data are deduplicated by deliberately grinding for index collisions (by roughly 50pp), the results above do not utilize that feature due to the added time complexity.
+
+Contrasub time complexity benchmark results:
+
+<img width="606" height="341" alt="image" src="https://github.com/user-attachments/assets/220c6a71-ca92-4896-9455-a21f87470471" />
+<img width="606" height="341" alt="image" src="https://github.com/user-attachments/assets/d9f0b7ac-f38f-4561-bea4-e1e6880af3cb" />
+
+As a rough x86_64 comparison, a Talos II thread can be considered ~half as fast as an i5 11400H thread.
 
 ## Copyright
 
@@ -158,3 +154,4 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
