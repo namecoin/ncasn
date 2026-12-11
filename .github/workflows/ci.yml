@@ -89,22 +89,53 @@ jobs:
             image: golang:latest
             package_manager: apt
             install_go_package: false
+            child: true
           - name: Debian testing
             image: debian:testing
             package_manager: apt
             install_go_package: true
+            child: true
           - name: Debian unstable
             image: debian:unstable
             package_manager: apt
             install_go_package: true
+            child: true
           - name: Fedora latest
             image: fedora:latest
             package_manager: dnf
             install_go_package: true
+            child: true
           - name: Fedora rawhide
             image: fedora:rawhide
             package_manager: dnf
             install_go_package: true
+            child: true
+          # Repeating all of these feels gross, but Github doesn't seem to want to generate all permutations automatically.
+          - name: Go latest
+            image: golang:latest
+            package_manager: apt
+            install_go_package: false
+            child: false
+          - name: Debian testing
+            image: debian:testing
+            package_manager: apt
+            install_go_package: true
+            child: false
+          - name: Debian unstable
+            image: debian:unstable
+            package_manager: apt
+            install_go_package: true
+            child: false
+          - name: Fedora latest
+            image: fedora:latest
+            package_manager: dnf
+            install_go_package: true
+            child: false
+          - name: Fedora rawhide
+            image: fedora:rawhide
+            package_manager: dnf
+            install_go_package: true
+            child: false
     container: ${{ matrix.image }}
     steps:
       - name: Install Go compiler
@@ -120,9 +151,20 @@ jobs:
           persist-credentials: false
       - name: Ensure directory ownership
         run: chown -R "$(whoami)" $GITHUB_WORKSPACE
+      - name: Build child
+        if: matrix.child
+        run: cd contrasub/child && go build .
       - name: Test
+        if: ${{ ! matrix.child }}
         run: |
           gopath="$(go env GOPATH)"
           export GOPATH="$gopath"
           go install -v ./...
           go test -v ./...
+      - name: Test with child
+        if: matrix.child
+        run: |
+          gopath="$(go env GOPATH)"
+          export GOPATH="$gopath"
+          go install -v ./...
+          go test -v ./contrasub -args -childpath=$GITHUB_WORKSPACE/contrasub/child/child

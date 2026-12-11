@@ -18,12 +18,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 package contrasub_test
 
 import (
+	"flag"
 	"reflect"
 	"testing"
 
 	"github.com/namecoin/ncasn"
 	"github.com/namecoin/ncasn/contrasub"
 )
+
+var childPath = flag.String("childpath", "", "Child path to use for parallelism")
 
 // nolint: cyclop, funlen
 func Test_e2e(t *testing.T) {
@@ -47,9 +50,15 @@ func Test_e2e(t *testing.T) {
 		},
 	}
 
+	var childPathPtr *string
+	if *childPath != "" {
+		childPathPtr = childPath
+	}
+
 	encoded, err := contrasub.MarshalRecords(zone, ncasn.MixedRadix, &contrasub.Opts{
-		Threads: 1,
-		Deref:   true,
+		Threads:    1,
+		Deref:      true,
+		BinaryPath: childPathPtr,
 	})
 	if err != nil {
 		t.Fatal(err)
